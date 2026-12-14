@@ -12,7 +12,7 @@ Prérequis : Node 18 ou plus, et Claude Code.
 Clone le dépôt https://github.com/oscardcstudio-cell/Meta-Claude-kit dans un dossier de mon choix, mais n'installe rien tout de suite.
 
 1. Regarde mon installation existante dans ~/.claude (CLAUDE.md, settings.json, hooks, agents, skills, rules, plugins). Lance `node kit-ami/install.mjs --inventory` : il compare le kit à ce que j'ai déjà. Lis aussi kit-ami/README.md et kit-ami/claude/CLAUDE.md.
-2. Regarde aussi si j'ai déjà le plugin Superpowers et l'outil Beads (`bd`), explique-moi en une phrase ce que chacun m'apporterait, et propose-les moi. Pose-moi des questions courtes, une à la fois, sur ce que je fais avec Claude et sur ce que j'ai déjà mis en place. Puis propose-moi, élément par élément : à PRENDRE (absent chez moi et utile), à LAISSER (je l'ai déjà ou ça ne me sert pas), à FUSIONNER (présent chez moi et différent : dis ce qu'apporte chaque version et propose la fusion), et ce qui ferait doublon avec mes outils.
+2. Regarde aussi si j'ai déjà le plugin Superpowers et l'outil Beads (`bd`), explique-moi en une phrase ce que chacun m'apporterait, et propose-les moi. Propose-moi aussi, en une phrase chacun, les plugins optionnels de l'installeur (playwright, humanizer, caveman, claude-md-management, claude-code-setup, mattpocock-skills) et ne pose que ceux que j'accepte. Pose-moi des questions courtes, une à la fois, sur ce que je fais avec Claude et sur ce que j'ai déjà mis en place. Puis propose-moi, élément par élément : à PRENDRE (absent chez moi et utile), à LAISSER (je l'ai déjà ou ça ne me sert pas), à FUSIONNER (présent chez moi et différent : dis ce qu'apporte chaque version et propose la fusion), et ce qui ferait doublon avec mes outils.
 3. Attends mon accord. Ensuite lance l'installeur en simulation (`--dry-run`) avec les options `--take`, `--skip` et `--overwrite` qui correspondent à mes choix, montre-moi le résultat, puis applique. Les fusions, fais-les toi-même fichier par fichier, avec sauvegarde. N'écrase jamais rien sans mon accord.
 4. Termine par l'entretien « Qui est en face » du CLAUDE.md : pose-moi 4 ou 5 questions et remplis ce bloc.
 ```
@@ -33,16 +33,18 @@ Tu choisis ce que tu prends avec ces options, qui acceptent des listes séparée
 
 | Option | Effet |
 |---|---|
-| `--take <ids>` | N'installe que ces éléments (sans option, tout le kit). |
+| `--take <ids>` | N'installe que ces éléments (sans option, tout le kit et Superpowers). |
 | `--skip <ids>` | Exclut ces éléments. |
 | `--overwrite <ids>` | Remplace un élément qui existe chez toi et diffère. |
 | `--target <dossier>` | Installe ailleurs que dans `~/.claude`. |
 
-Les identifiants sont `hooks:<nom>`, `agents:<nom>`, `skills:<nom>`, `rules:<fichier>`, `doctrines`, `claude-md`, `settings-deny`, `settings-hooks` et `plugin:superpowers`. Un exemple : `node kit-ami/install.mjs --skip hooks:port-guard,agents:meta-linkedin` installe tout le kit sauf ces deux éléments.
+Les identifiants sont `hooks:<nom>`, `agents:<nom>`, `skills:<nom>`, `rules:<fichier>`, `doctrines`, `claude-md`, `settings-deny`, `settings-hooks`, `plugin:superpowers` et les six plugins optionnels : `plugin:playwright`, `plugin:humanizer`, `plugin:caveman`, `plugin:claude-md-management`, `plugin:claude-code-setup` et `plugin:mattpocock-skills`.
+
+Deux exemples. `node kit-ami/install.mjs --skip hooks:port-guard,agents:meta-linkedin` installe tout le kit sauf ces deux éléments. `node kit-ami/install.mjs --take plugin:humanizer,plugin:playwright` active seulement ces deux plugins, rien d'autre.
 
 ## Ce que l'installeur fait, et ne fait pas
 
-- Sans option, il prend tout le kit.
+- Sans option, il prend tout le kit. Côté plugins, seul Superpowers est pris sans option : les six autres ne s'activent que si tu les nommes dans `--take`.
 - Il ajoute un élément absent chez toi et ignore un élément identique.
 - Un élément qui existe chez toi et diffère reste tel quel et sort en conflit. Il n'est jamais écrasé, sauf si tu le nommes dans `--overwrite` (l'ancienne version part alors dans `kit-backup-<date>/`) ou si c'est le kit lui-même qui l'avait posé (c'est une mise à jour).
 - Il ne touche jamais à ton `CLAUDE.md` : celui du kit arrive en `CLAUDE.kit.md`, à fusionner.
@@ -50,6 +52,7 @@ Les identifiants sont `hooks:<nom>`, `agents:<nom>`, `skills:<nom>`, `rules:<fic
 - Il ajoute à `permissions.deny` les interdictions du kit (force-push sur main, lecture des `.env`, `curl | bash`), sauf si tu exclus `settings-deny`.
 - Il n'active aucun mode « bypass » des permissions.
 - Il active le plugin Superpowers dans `settings.json` (`enabledPlugins`, identifiant `superpowers@claude-plugins-official`) sans le copier dans le kit. Si tu y as déjà mis `false`, il respecte ton choix. Tu l'évites avec `--skip plugin:superpowers`.
+- Les plugins optionnels alourdissent le contexte de Claude, d'où leur absence par défaut. Pour `humanizer` et `caveman`, il déclare aussi leur catalogue (`extraKnownMarketplaces`) ; les quatre autres viennent du catalogue officiel. Un `false` que tu as mis toi-même reste respecté. Comme `--take` ne pose que ce que tu nommes, lance l'installeur une fois sans option pour le kit, puis une fois avec `--take plugin:...` pour les plugins.
 - Il n'installe pas Beads : c'est le skill `beads` qui te propose la commande, le moment venu.
 - Tu peux le relancer sans créer de doublons.
 
@@ -63,6 +66,7 @@ Les identifiants sont `hooks:<nom>`, `agents:<nom>`, `skills:<nom>`, `rules:<fic
 | `skills/` | 5 skills : `design-director`, `autoresearch`, `research`, `nommer-le-lecteur`, `beads`. |
 | `doctrines/` | Trois documents de fond : ingénierie de contexte, santé des CLAUDE.md, philosophie du bug. |
 | Superpowers | Un plugin tiers de Claude Code, qui n'est pas dans le kit : l'installeur l'active seulement. Il apporte des méthodes de travail : réfléchir avant de construire (brainstorming), déboguer méthodiquement, découper en plans d'étapes. Le `CLAUDE.md` du kit dit à Claude de le charger de lui-même quand c'est utile : une nouvelle fonctionnalité sur plusieurs fichiers, un bug qui résiste, un travail à découper. Tu n'as rien à demander. |
+| Plugins optionnels | Six plugins tiers, jamais pris par défaut. `playwright` : Claude pilote un navigateur pour regarder une page ou une appli avant de te la montrer. `humanizer` réécrit un texte pour en retirer les tournures qui sentent l'IA. `caveman` impose des réponses très courtes, en style télégraphique, pour économiser du quota : c'est un choix de style, à ne prendre que si ça te plaît. `claude-md-management` audite et met à jour les fichiers `CLAUDE.md`. `claude-code-setup` recommande hooks, skills et plugins adaptés à ton projet. `mattpocock-skills` apporte des skills d'ingénierie logicielle (tests d'abord, revue de code, diagnostic de bugs), utiles surtout si tu codes. |
 | Beads | Un outil de tâches (`bd`) qui vit dans le dépôt du projet, sans interface web. Les tâches restantes survivent d'une session à l'autre : Claude reprend là où tu en étais. Le kit livre le skill `beads` et une règle dans le `CLAUDE.md`. L'outil lui-même n'est pas installé par l'installeur : le skill te propose de lancer `npm install -g @beads/bd` et attend ton accord. Il équipe ensuite chaque projet une seule fois : `bd init`, un hook de rappel au démarrage, une section dans le `CLAUDE.md` du projet. |
 
 ## Première session
@@ -77,6 +81,6 @@ Lance `git pull`, puis relance le même prompt ou `node kit-ami/install.mjs`. Le
 
 Les hooks sont du JavaScript lancé par Node. Le mainteneur les teste avec `node scripts/test-kit-ami.mjs`, sur Linux uniquement : ils n'ont pas été testés sous Windows natif.
 
-Le plugin Superpowers dépend du catalogue de plugins de Claude Code, et son activation n'a pas été testée sur une machine neuve. Si le plugin n'apparaît pas après le redémarrage, tape `/plugin` dans Claude Code pour l'installer depuis le catalogue officiel.
+Les plugins (Superpowers et les six optionnels) dépendent du catalogue de plugins de Claude Code, et leur activation n'a pas été testée sur une machine neuve. Si le plugin n'apparaît pas après le redémarrage, tape `/plugin` dans Claude Code pour l'installer depuis le catalogue officiel.
 
 Beads demande Node et npm, parce que `bd` s'installe avec `npm install -g @beads/bd`.

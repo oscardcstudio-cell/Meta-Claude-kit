@@ -72,6 +72,15 @@ check('superpowers non copié dans le kit', !existsSync(join(target, 'plugins'))
 const sj = JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8')); sj.enabledPlugins['superpowers@claude-plugins-official'] = false
 writeFileSync(join(target, 'settings.json'), JSON.stringify(sj)); inst('--take', 'plugin:superpowers')
 check('superpowers : le false de l\'utilisateur est respecté', ep()['superpowers@claude-plugins-official'] === false)
+// Plugins optionnels : jamais pris par défaut, posés (avec leur catalogue) seulement si nommés.
+const homeDefaut = mkdtempSync(join(tmpdir(), 'kit-ami-def-'))
+spawnSync('node', [join(KIT, 'install.mjs'), '--target', homeDefaut], { encoding: 'utf-8' })
+const epDef = JSON.parse(readFileSync(join(homeDefaut, 'settings.json'), 'utf-8')).enabledPlugins || {}
+check('défaut : superpowers oui, humanizer non', epDef['superpowers@claude-plugins-official'] === true && epDef['humanizer@humanizer'] === undefined)
+inst('--take', 'plugin:humanizer,plugin:playwright')
+const sj2 = JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8'))
+check('opt-in : humanizer et playwright activés sur demande', sj2.enabledPlugins['humanizer@humanizer'] === true && sj2.enabledPlugins['playwright@claude-plugins-official'] === true)
+check('opt-in : catalogue du plugin tiers déclaré', sj2.extraKnownMarketplaces?.humanizer?.source?.repo === 'blader/humanizer')
 check('skill beads livré', existsSync(join(KIT, 'claude', 'skills', 'beads', 'SKILL.md')))
 
 function H0() { return join(target, 'hooks') }

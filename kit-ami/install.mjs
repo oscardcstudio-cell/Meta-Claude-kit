@@ -13,7 +13,8 @@
 //   --target <dossier>   cible (défaut : ~/.claude)
 //
 // Identifiants : hooks:<nom>  agents:<nom>  skills:<nom>  rules:<fichier>  doctrines  claude-md
-//                settings-deny  settings-hooks  plugin:superpowers
+//                settings-deny  settings-hooks  plugin:<nom> (superpowers par défaut ; playwright, humanizer,
+//                caveman, claude-md-management, claude-code-setup, mattpocock-skills seulement via --take)
 //
 // Règles : un élément absent est ajouté ; identique, il est ignoré ; qui existe et diffère, il est
 // laissé tel quel et signalé en « conflit » (à fusionner à la main ou avec Claude), sauf s'il a été
@@ -37,7 +38,18 @@ const DRY = flag('--dry-run')
 const TARGET = opt('--target') || join(homedir(), '.claude')
 const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')
 const MANIFEST = join(TARGET, '.meta-claude-kit.json')
-const SUPERPOWERS = 'superpowers@claude-plugins-official'   // plugin tiers : activé, jamais copié dans le kit
+// Plugins tiers : activés dans settings.json, jamais copiés dans le kit. `defaut` : pris sans option ;
+// les autres ne sont posés que si tu les nommes dans --take (ils alourdissent le contexte de Claude).
+const OFFICIEL = 'claude-plugins-official'
+const PLUGINS = {
+  superpowers: { cle: `superpowers@${OFFICIEL}`, defaut: true },
+  playwright: { cle: `playwright@${OFFICIEL}` },
+  'claude-md-management': { cle: `claude-md-management@${OFFICIEL}` },
+  'claude-code-setup': { cle: `claude-code-setup@${OFFICIEL}` },
+  'mattpocock-skills': { cle: `mattpocock-skills@${OFFICIEL}` },
+  humanizer: { cle: 'humanizer@humanizer', marche: { humanizer: { source: { source: 'github', repo: 'blader/humanizer' } } } },
+  caveman: { cle: 'caveman@caveman', marche: { caveman: { source: { source: 'github', repo: 'JuliusBrussee/caveman' } } } },
+}
 
 function* walk(dir) {
   for (const f of readdirSync(dir)) {
@@ -70,15 +82,15 @@ if (existsSync(join(SRC, 'doctrines'))) addItem('doctrines', [...walk(join(SRC, 
 addItem('claude-md', ['CLAUDE.md'])
 addItem('settings-deny', [])
 addItem('settings-hooks', [])
-addItem('plugin:superpowers', [])
+for (const n of Object.keys(PLUGINS)) addItem(`plugin:${n}`, [])
 
 let manifest = { installed: {} }
 if (existsSync(MANIFEST)) { try { manifest = JSON.parse(readFileSync(MANIFEST, 'utf-8')) } catch {} }
 
 function etat(item) {
   if (!item.files.length) {
-    if (item.id === 'plugin:superpowers') {
-      try { return JSON.parse(readFileSync(join(TARGET, 'settings.json'), 'utf-8')).enabledPlugins?.[SUPERPOWERS] === true ? 'identique' : 'absent' } catch { return 'absent' }
+    if (item.id.startsWith('plugin:')) {
+      try { return JSON.parse(readFileSync(join(TARGET, 'settings.json'), 'utf-8')).enabledPlugins?.[PLUGINS[item.id.slice(7)].cle] === true ? 'identique' : 'absent' } catch { return 'absent' }
     }
     return 'reglage'
   }
@@ -114,7 +126,8 @@ if (flag('--inventory')) {
 // ── Sélection ─────────────────────────────────────────────────────────────
 const take = list('--take'), skip = new Set(list('--skip')), overwrite = new Set(list('--overwrite'))
 for (const id of [...take, ...skip, ...overwrite]) if (!items.has(id)) { console.error(`✗ identifiant inconnu : ${id} (voir --inventory)`); process.exit(1) }
-const selected = [...items.values()].filter(i => (take.length ? take.includes(i.id) : true) && !skip.has(i.id))
+const parDefaut = (i) => !i.id.startsWith('plugin:') || PLUGINS[i.id.slice(7)].defaut
+const selected = [...items.values()].filter(i => (take.length ? take.includes(i.id) : parDefaut(i)) && !skip.has(i.id))
 const log = (m) => console.log((DRY ? '[dry-run] ' : '') + m)
 const result = { ajoutes: [], mis_a_jour: [], identiques: [], conflits: [], ignores: [...items.keys()].filter(k => !selected.some(s => s.id === k)) }
 
@@ -154,7 +167,7 @@ if ([...owned].some(id => id.startsWith('hooks:'))) {
 
 // ── settings.json : fusion limitée à ce que tu retiens ────────────────────
 const settingsPath = join(TARGET, 'settings.json')
-const doDeny = selected.some(i => i.id === 'settings-deny'), doHooks = selected.some(i => i.id === 'settings-hooks'), doPlugin = selected.some(i => i.id === 'plugin:superpowers')
+const doDeny = selected.some(i => i.id === 'settings-deny'), doHooks = selected.some(i => i.id === 'settings-hooks'), doPlugin = selected.some(i => i.id.startsWith('plugin:'))
 if (doDeny || doHooks || doPlugin) {
   const hooksDir = join(TARGET, 'hooks').replace(/\\/g, '/')
   const kit = JSON.parse(JSON.stringify(JSON.parse(readFileSync(join(here, 'settings.template.json'), 'utf-8'))).replace(/__HOOKS__/g, hooksDir))
@@ -170,9 +183,14 @@ if (doDeny || doHooks || doPlugin) {
     cur.permissions = cur.permissions || {}
     cur.permissions.deny = [...new Set([...(cur.permissions.deny || []), ...kit.permissions.deny])]
   }
-  if (doPlugin && cur.enabledPlugins?.[SUPERPOWERS] === undefined) {
-    cur.enabledPlugins = { ...(cur.enabledPlugins || {}), [SUPERPOWERS]: true }   // un « false » explicite de l'utilisateur est respecté
-    result.ajoutes.push('plugin:superpowers')
+  if (doPlugin) {
+    for (const i of selected.filter(i => i.id.startsWith('plugin:'))) {
+      const pl = PLUGINS[i.id.slice(7)]
+      if (cur.enabledPlugins?.[pl.cle] !== undefined) continue   // un « false » explicite de l'utilisateur est respecté
+      cur.enabledPlugins = { ...(cur.enabledPlugins || {}), [pl.cle]: true }
+      if (pl.marche) cur.extraKnownMarketplaces = { ...pl.marche, ...(cur.extraKnownMarketplaces || {}) }
+      result.ajoutes.push(i.id)
+    }
   }
   if (doHooks) {
     cur.hooks = cur.hooks || {}
