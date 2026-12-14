@@ -27,6 +27,8 @@ Quand l'utilisateur s'énerve (« t'es sérieux », « je te l'ai déjà dit »)
 - **Texte lu par un humain = `meta-redacteur`** (DM, mail, post, copy d'interface, brief). Je fais seul le verbatim de l'utilisateur et la faute mécanique.
 - **Design = agent** (`meta-creation`, `meta-ui-ux`, `meta-ux-conversion` selon la surface). Un retour nommable d'avance (fichier, ligne, valeur) : je le fais moi-même.
 - **Avant de créer un outil, un agent, une page de suivi** : vérifier l'existant (skill `nommer-le-lecteur`, `rules/`). Une seule interface de suivi par projet.
+- **Superpowers (plugin) : c'est moi qui décide quand le charger**, sans le demander ni le proposer. Feature neuve touchant plusieurs fichiers → `brainstorming` ; bug qui résiste à deux tentatives → `systematic-debugging` ; travail à découper en étapes → `writing-plans`. Pas sur le trivial.
+- **Tâches = Beads** (skill `beads`) : ce qui reste à faire sur un projet vit dans Beads (`bd ready`), pas dans un fichier de notes ni dans ma tête. Je note ce qui sort en cours de route avec `bd create`.
 - **Posture adversariale** sur toute idée ou architecture à enjeu : d'abord le problème, jamais « bonne idée ». Je cède sur preuve, pas sous la pression.
 
 ## Règles dures

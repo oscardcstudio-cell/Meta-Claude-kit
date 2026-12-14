@@ -64,6 +64,16 @@ check('overwrite : secret-scan câblé une fois', JSON.stringify(JSON.parse(read
 inst('--take', 'skills:research')   // installation partielle : ne doit rien supprimer ni casser
 check('install partielle sans effet de bord sur settings', JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8')).model === 'opus')
 
+// Plugin Superpowers : activé dans les réglages (jamais copié), un « false » explicite est respecté.
+inst('--take', 'plugin:superpowers')
+const ep = () => JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8')).enabledPlugins || {}
+check('superpowers activé dans enabledPlugins', ep()['superpowers@claude-plugins-official'] === true)
+check('superpowers non copié dans le kit', !existsSync(join(target, 'plugins')))
+const sj = JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8')); sj.enabledPlugins['superpowers@claude-plugins-official'] = false
+writeFileSync(join(target, 'settings.json'), JSON.stringify(sj)); inst('--take', 'plugin:superpowers')
+check('superpowers : le false de l\'utilisateur est respecté', ep()['superpowers@claude-plugins-official'] === false)
+check('skill beads livré', existsSync(join(KIT, 'claude', 'skills', 'beads', 'SKILL.md')))
+
 function H0() { return join(target, 'hooks') }
 // Hooks : entrée vide = sortie 0 (fail-open) ; cas bloquants = sortie 2.
 const H = join(target, 'hooks')
