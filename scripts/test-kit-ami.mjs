@@ -3,7 +3,7 @@
 // settings.json (sans doublon, sans écraser l'existant) puis fait tourner chaque hook.
 // Usage : node scripts/test-kit-ami.mjs        (exit 1 au premier écart)
 import { spawnSync } from 'child_process'
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'fs'
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, existsSync, readdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -20,18 +20,51 @@ writeFileSync(join(target, 'settings.json'), JSON.stringify({
 let ko = 0
 const check = (nom, ok, detail = '') => { console.log(`${ok ? 'OK' : 'KO'}  ${nom}${ok ? '' : ' ' + detail}`); if (!ok) ko++ }
 
-// Installation deux fois : la seconde ne doit rien dupliquer.
+// Cas réaliste : l'ami a déjà sa propre version de secret-scan, un agent du même nom, un CLAUDE.md et un agent à lui.
+mkdirSync(join(target, 'hooks'), { recursive: true }); mkdirSync(join(target, 'agents'), { recursive: true })
+writeFileSync(join(target, 'hooks', 'secret-scan.js'), '// ma version\n')
+writeFileSync(join(target, 'agents', 'meta-redacteur.md'), '# a moi\n')
+writeFileSync(join(target, 'agents', 'mien.md'), '# mon agent\n')
+writeFileSync(join(target, 'CLAUDE.md'), '# mien\n')
+const inst = (...a) => spawnSync('node', [join(KIT, 'install.mjs'), '--target', target, ...a], { encoding: 'utf-8', env: { ...process.env, HOME: home } })
+const inv = JSON.parse(inst('--inventory').stdout)
+const etat = (id) => inv.kit.find(i => i.id === id)?.etat
+check('inventaire : secret-scan = different', etat('hooks:secret-scan') === 'different')
+check('inventaire : block-no-verify = absent', etat('hooks:block-no-verify') === 'absent')
+check('inventaire : liste ce qui est à lui', inv.a_toi.agents.includes('mien'))
+
+// Sélection : on exclut un hook et un agent ; on laisse les conflits intacts.
 for (let i = 0; i < 2; i++) {
-  const r = spawnSync('node', [join(KIT, 'install.mjs'), '--target', target], { encoding: 'utf-8', env: { ...process.env, HOME: home } })
+  const r = inst('--skip', 'hooks:port-guard,agents:meta-linkedin')
   check(`install #${i + 1} exit 0`, r.status === 0, r.stderr)
 }
+const lire = (...p) => readFileSync(join(target, ...p), 'utf-8')
+check('conflit : ton secret-scan intact', lire('hooks', 'secret-scan.js') === '// ma version\n')
+check('conflit : ton agent meta-redacteur intact', lire('agents', 'meta-redacteur.md') === '# a moi\n')
+check('conflit : ton CLAUDE.md intact, kit posé à côté', lire('CLAUDE.md') === '# mien\n' && existsSync(join(target, 'CLAUDE.kit.md')))
+check('skip respecté : port-guard absent', !existsSync(join(H0(), 'port-guard.js')))
+check('skip respecté : agent meta-linkedin absent', !existsSync(join(target, 'agents', 'meta-linkedin.md')))
+check('ajout : block-no-verify posé', existsSync(join(H0(), 'block-no-verify.js')))
 const s = JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8'))
-const nbHooks = (ev) => (s.hooks[ev] || []).reduce((n, g) => n + g.hooks.length, 0)
-check('réglages existants intacts', s.model === 'opus' && s.permissions.defaultMode === 'default' && s.hooks.Stop[0].hooks[0].command === 'echo mine')
+const cmds = Object.values(s.hooks).flat().flatMap(g => g.hooks.map(h => h.command))
+const nb = (n) => cmds.filter(c => c.includes(`/${n}.js`)).length
+check('réglages existants intacts', s.model === 'opus' && s.permissions.defaultMode === 'default' && cmds.includes('echo mine'))
 check('aucun mode bypass imposé', s.permissions.defaultMode !== 'bypassPermissions' && !s.skipDangerousModePermissionPrompt)
 check('deny fusionné sans doublon', s.permissions.deny.includes('Bash(foo)') && new Set(s.permissions.deny).size === s.permissions.deny.length)
-check('hooks PreToolUse = 9, sans doublon', nbHooks('PreToolUse') === 9, String(nbHooks('PreToolUse')))
+check('hook en conflit non câblé (il reste le tien)', nb('secret-scan') === 0)
+check('hook exclu non câblé', nb('port-guard') === 0)
+check('hook retenu câblé une seule fois', nb('block-no-verify') === 1)
 
+// Remplacement explicite : sauvegarde de l'ancien.
+const r2 = inst('--overwrite', 'hooks:secret-scan')
+check('overwrite : exit 0', r2.status === 0, r2.stderr)
+check('overwrite : version du kit posée', lire('hooks', 'secret-scan.js') !== '// ma version\n')
+check('overwrite : ancienne version sauvegardée', readdirSync(target).some(f => f.startsWith('kit-backup-')))
+check('overwrite : secret-scan câblé une fois', JSON.stringify(JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8')).hooks).split('/secret-scan.js').length - 1 === 1)
+inst('--take', 'skills:research')   // installation partielle : ne doit rien supprimer ni casser
+check('install partielle sans effet de bord sur settings', JSON.parse(readFileSync(join(target, 'settings.json'), 'utf-8')).model === 'opus')
+
+function H0() { return join(target, 'hooks') }
 // Hooks : entrée vide = sortie 0 (fail-open) ; cas bloquants = sortie 2.
 const H = join(target, 'hooks')
 const tok = ['gh', 'p_', 'abcdefghijklmnopqrstuvwxyz0123456789'].join('')   // assemblé : jamais en clair dans le source

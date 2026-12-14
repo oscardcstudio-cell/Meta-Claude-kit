@@ -1,40 +1,53 @@
 # Kit de démarrage Claude Code
 
-C'est une configuration Claude Code éprouvée au quotidien : une posture de travail, des garde-fous automatiques, des agents spécialistes, quelques skills et des doctrines de fond. Elle a été dépersonnalisée pour que tu la fasses tienne en une première session.
+C'est une configuration Claude Code éprouvée au quotidien : une posture de travail, des garde-fous automatiques, des agents spécialistes, quelques skills et des doctrines de fond. Elle a été dépersonnalisée pour que tu la fasses tienne en une première session. Tu n'as pas besoin de tout prendre : l'installeur compare le kit à ce que tu as déjà et n'applique que ce que tu retiens.
 
 ## Installer
 
 Prérequis : Node 18 ou plus, et Claude Code.
+
+**Avec Claude (le chemin conseillé).** Colle ce prompt dans Claude Code. Il compare le kit à ton installation, te propose quoi prendre, quoi laisser, quoi fusionner, et n'applique rien sans ton accord.
+
+```
+Clone le dépôt https://github.com/oscardcstudio-cell/Meta-Claude-kit dans un dossier de mon choix, mais n'installe rien tout de suite.
+
+1. Regarde mon installation existante dans ~/.claude (CLAUDE.md, settings.json, hooks, agents, skills, rules, plugins). Lance `node kit-ami/install.mjs --inventory` : il compare le kit à ce que j'ai déjà. Lis aussi kit-ami/README.md et kit-ami/claude/CLAUDE.md.
+2. Pose-moi des questions courtes, une à la fois, sur ce que je fais avec Claude et sur ce que j'ai déjà mis en place. Puis propose-moi, élément par élément : à PRENDRE (absent chez moi et utile), à LAISSER (je l'ai déjà ou ça ne me sert pas), à FUSIONNER (présent chez moi et différent : dis ce qu'apporte chaque version et propose la fusion), et ce qui ferait doublon avec mes outils.
+3. Attends mon accord. Ensuite lance l'installeur en simulation (`--dry-run`) avec les options `--take`, `--skip` et `--overwrite` qui correspondent à mes choix, montre-moi le résultat, puis applique. Les fusions, fais-les toi-même fichier par fichier, avec sauvegarde. N'écrase jamais rien sans mon accord.
+4. Termine par l'entretien « Qui est en face » du CLAUDE.md : pose-moi 4 ou 5 questions et remplis ce bloc.
+```
 
 **À la main.** Depuis le dossier où tu veux ranger le dépôt :
 
 ```
 git clone https://github.com/oscardcstudio-cell/Meta-Claude-kit
 cd Meta-Claude-kit
+node kit-ami/install.mjs --inventory
 node kit-ami/install.mjs --dry-run
 node kit-ami/install.mjs
 ```
 
-Le `--dry-run` montre tout ce que l'installeur ferait sans rien changer. Relance ensuite Claude Code pour activer les hooks.
+`--inventory` affiche pour chaque élément du kit s'il est absent, identique ou différent chez toi, et liste ce que tu as déjà et que le kit n'a pas. `--dry-run` montre ce que l'installeur ferait sans rien écrire. Relance ensuite Claude Code pour activer les hooks.
 
-**Avec Claude.** Colle ce prompt dans Claude Code :
+Tu choisis ce que tu prends avec ces options, qui acceptent des listes séparées par des virgules :
 
-```
-Clone le dépôt https://github.com/oscardcstudio-cell/Meta-Claude-kit dans un dossier de mon choix, puis lance
-`node kit-ami/install.mjs --dry-run` et montre-moi le résultat tel quel.
-Quand j'ai vu la simulation, lance l'installation réelle
-(`node kit-ami/install.mjs`). Si un fichier CLAUDE.kit.md existe ensuite
-dans mon dossier ~/.claude, fusionne-le dans mon CLAUDE.md sans perdre
-ce que j'y ai écrit. Enfin, lance l'entretien « Qui est en face » :
-pose-moi tes questions une par une et remplis ce bloc.
-```
+| Option | Effet |
+|---|---|
+| `--take <ids>` | N'installe que ces éléments (sans option, tout le kit). |
+| `--skip <ids>` | Exclut ces éléments. |
+| `--overwrite <ids>` | Remplace un élément qui existe chez toi et diffère. |
+| `--target <dossier>` | Installe ailleurs que dans `~/.claude`. |
+
+Les identifiants sont `hooks:<nom>`, `agents:<nom>`, `skills:<nom>`, `rules:<fichier>`, `doctrines`, `claude-md`, `settings-deny` et `settings-hooks`. Un exemple : `node kit-ami/install.mjs --skip hooks:port-guard,agents:meta-linkedin` installe tout le kit sauf ces deux éléments.
 
 ## Ce que l'installeur fait, et ne fait pas
 
-- Il sauvegarde `settings.json` en `settings.json.bak-<date>` avant de le fusionner. Il y ajoute les hooks du kit et une liste d'interdictions (force-push sur main, lecture des `.env`, `curl | bash`). Le reste de tes réglages ne bouge pas.
-- Il remplace seulement `hooks/` et `doctrines/`, que le kit gère.
-- Il n'ajoute `agents/`, `skills/` et `rules/` que s'ils n'existent pas, donc aucun de tes fichiers n'est écrasé.
-- Si tu as déjà un `CLAUDE.md`, il le garde et pose celui du kit en `CLAUDE.kit.md`, à fusionner.
+- Sans option, il prend tout le kit.
+- Il ajoute un élément absent chez toi et ignore un élément identique.
+- Un élément qui existe chez toi et diffère reste tel quel et sort en conflit. Il n'est jamais écrasé, sauf si tu le nommes dans `--overwrite` (l'ancienne version part alors dans `kit-backup-<date>/`) ou si c'est le kit lui-même qui l'avait posé (c'est une mise à jour).
+- Il ne touche jamais à ton `CLAUDE.md` : celui du kit arrive en `CLAUDE.kit.md`, à fusionner.
+- Il sauvegarde `settings.json` en `settings.json.bak-<date>` puis le fusionne. Il branche seulement les hooks que tu as retenus et qui sont bien ceux du kit. Un hook à toi du même nom reste branché tel quel.
+- Il ajoute à `permissions.deny` les interdictions du kit (force-push sur main, lecture des `.env`, `curl | bash`), sauf si tu exclus `settings-deny`.
 - Il n'active aucun mode « bypass » des permissions et n'impose aucun plugin.
 - Tu peux le relancer sans créer de doublons.
 
@@ -50,11 +63,11 @@ pose-moi tes questions une par une et remplis ce bloc.
 
 ## Première session
 
-Le bloc « Qui est en face » de `CLAUDE.md` est vide. Claude te pose 4 ou 5 questions courtes (ton métier, ton niveau technique, ce que tu lui délègues, ce que tu gardes, le ton que tu veux), puis il écrit tes réponses dans ce bloc. Cette étape rend la config à toi.
+Le bloc « Qui est en face » de `CLAUDE.md` est vide. Claude te pose 4 ou 5 questions courtes (ton métier, ton niveau technique, ce que tu lui délègues, ce que tu gardes, le ton que tu veux), puis il écrit tes réponses dans ce bloc. Cet entretien fait partie de l'installation guidée : c'est lui qui rend la config à toi.
 
 ## Mettre à jour
 
-Lance `git pull`, puis `node kit-ami/install.mjs`.
+Lance `git pull`, puis relance le même prompt ou `node kit-ami/install.mjs`. Les éléments posés par le kit se mettent à jour, les tiens ne bougent pas.
 
 ## Limites
 
